@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Evaluador de Proyectos de Inversión — por Ivan Maguey</title>
+<style>
+:root{--bg:#0d1117;--fg:#dbe7f5;--muted:#8aa0b6;--card:#141a1f;--soft:#192231;--line:#213045;--accent:#2d8cf0;--ok:#2fbf71;--bad:#ff5a5f;--shadow:0 8px 30px rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial}
+.wrap{max-width:1100px;margin:0 auto;padding:22px}
+header{position:sticky;top:0;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:20}
+header .wrap{display:flex;align-items:center;gap:14px}
+h1{font-size:20px;margin:0}
+.small{color:var(--muted);font-size:12px}
+/* Tabs */
+nav.tabs{position:sticky;top:60px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:19}
+.tabs-inner{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabbtn{border:1px solid var(--line);background:#162132;color:#cfe3ff;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:12px}
+.tabbtn.active{background:var(--accent);color:#fff;border-color:transparent}
+.tabbtn.ghost{background:transparent;color:#9fc1ff}
+.flex{flex:1}
+/* Cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin:18px 0}
+.card h2{margin:0;padding:14px 18px;border-bottom:1px solid var(--line);font-size:16px}
+.card .body{padding:18px}
+.row{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:12px}
+label{color:var(--muted)}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
+input[type="number"]{text-align:right}
+.help{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;background:#20324a;color:#b7c6da;cursor:help;position:relative;font-weight:700;font-size:12px}
+.help::after{content:attr(data-help);position:absolute;left:50%;bottom:125%;transform:translateX(-50%);min-width:280px;max-width:380px;background:#0d1217;color:#e6f0ff;border:1px solid var(--line);padding:10px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;box-shadow:var(--shadow)}
+.help:hover::after{opacity:1}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+button{background:#1d2a3d;color:#e9f1fb;border:1px solid #2a3a50;padding:10px 14px;border-radius:12px;cursor:pointer}
+button.primary{background:linear-gradient(180deg,#2c72ff,#215dff);border:none}
+button.warn{background:linear-gradient(180deg,#ffbb33,#ffa502);border:none;color:#222}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpi .box{background:#121a28;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.kpi .box h3{margin:0;color:var(--muted);font-size:12px}
+.kpi .val{font-size:18px;font-weight:700}
+.ok{color:#8bf0a7}.bad{color:#ffb1b2}
+.table{width:100%;border-collapse:collapse;border-radius:12px;overflow:hidden}
+.table th,.table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right}
+.table th{background:#0f151e;color:#a8c7ff}
+.table td:first-child,.table th:first-child{text-align:left}
+canvas{width:100%;height:300px;background:#0d1219;border:1px solid var(--line);border-radius:14px}
+.hide{display:none}
+@media print{header,nav.tabs,.no-print{display:none!important}body{background:#fff;color:#000}.card{box-shadow:none;border:1px solid #ccc}canvas{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Evaluador de Proyectos de Inversión</h1>
+    <div class="small">Archivo único (HTML+CSS+JS) · sin dependencias · por Ivan Maguey</div>
+  </div>
+</header>
+<nav class="tabs no-print">
+  <div class="wrap tabs-inner">
+    <button class="tabbtn active" data-step="1">Paso 1 · Configuración</button>
+    <button class="tabbtn" data-step="2">Paso 2 · Ventas</button>
+    <button class="tabbtn" data-step="3">Paso 3 · Costos & Gastos</button>
+    <button class="tabbtn" data-step="4">Paso 4 · WACC</button>
+    <button class="tabbtn" data-step="5">Paso 5 · KPIs & Exportar</button>
+    <button class="tabbtn" data-step="6">Paso 6 · Proyecciones</button>
+    <button class="tabbtn" data-step="7">Paso 7 · Gráficas</button>
+    <span class="flex"></span>
+    <button class="tabbtn ghost" data-step="all" title="Mostrar todas las secciones">Ver todo</button>
+  </div>
+</nav>
+<div class="wrap">
+
+  <!-- Paso 1 -->
+  <section class="card step" data-step="1" id="step1">
+    <h2>1) Configuración del proyecto</h2>
+    <div class="body">
+      <div class="row"><label>Nombre del proyecto <span class="help" data-help="Identificador breve del caso; se usa en el informe.">?</span></label><input id="nombre" value="Proyecto Demo"></div>
+      <div class="row"><label>Moneda <span class="help" data-help="Símbolo o código: $, MXN, etc.">?</span></label><input id="moneda" value="$"></div>
+      <div class="row"><label>Horizonte (años) <span class="help" data-help="Número de años proyectados (excluye año 0).">?</span></label><input id="horizonte" type="number" min="1" max="30" value="5"></div>
+      <div class="row"><label>CAPEX inicial (año 0) <span class="help" data-help="Inversión inicial total; usualmente negativa.">?</span></label><input id="capex0" type="number" value="-1500000"></div>
+      <div class="row"><label>Valor de rescate final <span class="help" data-help="Valor residual recuperable al final del horizonte.">?</span></label><input id="rescate" type="number" value="50000"></div>
+      <div class="row"><label>ISR efectivo % <span class="help" data-help="Tasa de impuesto sobre utilidades; afecta NOPAT y WACC.">?</span></label><input id="tasaISR" type="number" value="30"></div>
+      <div class="row"><label>NOC/NWC % de ventas <span class="help" data-help="Capital de trabajo como % de ventas; su variación afecta flujos.">?</span></label><input id="nwcPct" type="number" value="10"></div>
+      <div class="row"><label>Invertir NOC al inicio (año 0) <span class="help" data-help="Si 'Sí', se desembolsa el NOC del año 1 en t=0 y se recupera al final.">?</span></label><select id="nwcInicio"><option value="si">Sí</option><option value="no">No</option></select></div>
+      <div class="row"><label>Meses de colchón operativo <span class="help" data-help="Meses sin ventas a cubrir con fijos+OPEX mensuales para capital inicial.">?</span></label><input id="mesesColchon" type="number" value="0"></div>
+      <div class="small">Capital inicial sugerido: <b id="capInicialLbl">—</b></div>
+    </div>
+  </section>
+
+  <!-- Paso 2 -->
+  <section class="card step" data-step="2" id="step2">
+    <h2>2) Ventas: precio y volumen</h2>
+    <div class="body">
+      <div class="row"><label>Precio unitario inicial <span class="help" data-help="Precio por unidad en el año 1.">?</span></label><input id="precio0" type="number" value="120"></div>
+      <div class="row"><label>Crecimiento anual de precio %</label><input id="gPrecio" type="number" value="3"></div>
+      <div class="row"><label>Volumen inicial (unidades año 1)</label><input id="vol0" type="number" value="10000"></div>
+      <div class="row"><label>Crecimiento anual de volumen %</label><input id="gVol" type="number" value="5"></div>
+    </div>
+  </section>
+
+  <!-- Paso 3 -->
+  <section class="card step" data-step="3" id="step3">
+    <h2>3) Costos, depreciación y gastos</h2>
+    <div class="body">
+      <details open>
+        <summary>Costos variables unitarios <span class="small">(se multiplican por el volumen)</span></summary>
+        <div id="cv-list"></div>
+        <div class="actions no-print"><button onclick="addRow('cv')">+ Agregar variable</button><span class="small">Total unitario: <b id="cv-total">0</b></span></div>
+      </details>
+      <details open>
+        <summary>Costos fijos <u>mensuales</u></summary>
+        <div id="cf-list"></div>
+        <div class="actions no-print"><button onclick="addRow('cf')">+ Agregar fijo</button><span class="small">Total mensual: <b id="cfm">0</b></span></div>
+      </details>
+      <details open>
+        <summary>Gastos operativos (OPEX) <u>mensuales</u></summary>
+        <div id="op-list"></div>
+        <div class="actions no-print"><button onclick="addRow('op')">+ Agregar OPEX</button><span class="small">Total mensual: <b id="opm">0</b></span></div>
+      </details>
+      <div class="row"><label>Base depreciable <span class="help" data-help="Parte del CAPEX sujeta a depreciación lineal.">?</span></label><input id="depBase" type="number" value="1200000"></div>
+      <div class="row"><label>Vida útil (años)</label><input id="vidaUtil" type="number" value="10"></div>
+      <div class="row"><label>CAPEX de mantenimiento anual</label><input id="capexMant" type="number" value="20000"></div>
+    </div>
+  </section>
+
+  <!-- Paso 4 -->
+  <section class="card step" data-step="4" id="step4">
+    <h2>4) Descuento / WACC</h2>
+    <div class="body">
+      <div class="row"><label>Usar tasa de descuento manual <span class="help" data-help="Si 'Sí', VPN y demás usan esta tasa en vez de WACC.">?</span></label><select id="usarManual"><option value="no">No</option><option value="si">Sí</option></select></div>
+      <div class="row"><label>Tasa de descuento manual %</label><input id="tasaManual" type="number" value="14"></div>
+      <div class="row"><label>E/V %</label><input id="ePct" type="number" value="60"></div>
+      <div class="row"><label>D/V %</label><input id="dPct" type="number" value="40"></div>
+      <div class="row"><label>¿Calcular Ke con CAPM?</label><select id="usarCAPM"><option value="no">No</option><option value="si">Sí</option></select></div>
+      <div class="row capm"><label>Ke (manual) %</label><input id="ke" type="number" value="18"></div>
+      <div class="row capm hide"><label>Tasa libre de riesgo (Rf) %</label><input id="rf" type="number" value="7"></div>
+      <div class="row capm hide"><label>Prima de mercado (Rm−Rf) %</label><input id="pm" type="number" value="6"></div>
+      <div class="row capm hide"><label>Beta</label><input id="beta" type="number" value="1.2"></div>
+      <div class="row"><label>Kd antes de impuestos %</label><input id="kd" type="number" value="11"></div>
+      <div class="small">WACC calculado: <b id="waccLbl">—</b></div>
+    </div>
+  </section>
+
+  <!-- Paso 5 -->
+  <section class="card step" data-step="5" id="step5">
+    <h2>5) Calcular, exportar y KPIs</h2>
+    <div class="body">
+      <div class="actions no-print">
+        <button class="primary" onclick="calcularTodo()">Calcular</button>
+        <button onclick="imprimirPDF()">Imprimir / Guardar PDF</button>
+        <button onclick="exportarExcel()">Descargar Excel</button>
+        <button onclick="exportarCSV()">Descargar CSV</button>
+      </div>
+      <div class="kpi">
+        <div class="box"><h3>Veredicto</h3><div class="val" id="veredicto">—</div><div class="small">VPN>0 y TIR ≥ tasa</div></div>
+        <div class="box"><h3>VPN</h3><div class="val" id="vpn">—</div></div>
+        <div class="box"><h3>TIR</h3><div class="val" id="tir">—</div></div>
+        <div class="box"><h3>Payback (años)</h3><div class="val" id="payback">—</div><div class="small" id="pb2"></div></div>
+        <div class="box"><h3>Índice de rentabilidad</h3><div class="val" id="pi">—</div></div>
+        <div class="box"><h3>Relación C/B</h3><div class="val" id="cb">—</div></div>
+      </div>
+      <details class="no-print" style="margin-top:10px">
+        <summary class="small">Pruebas internas (clic para ver resultados)</summary>
+        <pre id="test-log" style="white-space:pre-wrap;background:#0e1520;border:1px solid var(--line);padding:10px;border-radius:8px"></pre>
+      </details>
+    </div>
+  </section>
+
+  <!-- Paso 6 -->
+  <section class="card step" data-step="6" id="step6">
+    <h2>6) Proyecciones y estados</h2>
+    <div class="body">
+      <h3 class="small">Estado de resultados (proforma)</h3>
+      <table class="table" id="tbl-resultado"></table>
+      <h3 class="small" style="margin-top:16px">Flujo libre (FCFF)</h3>
+      <table class="table" id="tbl-flujo"></table>
+      <h3 class="small" style="margin-top:16px">Balance (NOC & Activos)</h3>
+      <table class="table" id="tbl-balance"></table>
+      <h3 class="small" style="margin-top:16px">Resumen de entradas</h3>
+      <table class="table" id="tbl-entradas"></table>
+    </div>
+  </section>
+
+  <!-- Paso 7 -->
+  <section class="card step" data-step="7" id="step7">
+    <h2>7) Gráficas</h2>
+    <div class="body">
+      <h3 class="small">Flujos por año</h3>
+      <canvas id="g1" width="400" height="300"></canvas>
+      <h3 class="small" style="margin-top:16px">Ventas vs Costos</h3>
+      <canvas id="g2" width="400" height="300"></canvas>
+      <h3 class="small" style="margin-top:16px">Flujo descontado acumulado</h3>
+      <canvas id="g3" width="400" height="300"></canvas>
+    </div>
+  </section>
+
+  <footer class="small" style="text-align:center;margin:26px 0;color:var(--muted)">Este modelo se creó por Ivan Maguey (uso educativo)</footer>
+
+  <!-- Tabla oculta para exportar a Excel -->
+  <table id="export-table" style="display:none"></table>
+
+</div>
+
+<script>
+// ==============================
+// Helpers
+// ==============================
+const $ = (id)=>document.getElementById(id);
+const fmt = (n)=>{ if(n===null||Number.isNaN(n)||!isFinite(n)) return '—'; const s=n<0?'-':''; const v=Math.abs(n); return s+($('moneda').value||'$')+v.toLocaleString(undefined,{maximumFractionDigits:2}); };
+const num = (id)=> parseFloat($(id).value||'0');
+
+// ==============================
+// Tabs
+// ==============================
+function showStep(step){
+  const all = document.querySelectorAll('.step');
+  const btns = document.querySelectorAll('.tabbtn');
+  if(step==='all'){ all.forEach(s=> s.style.display='block'); btns.forEach(b=> b.classList.remove('active')); document.querySelector('.tabbtn[data-step="all"]').classList.add('active'); return; }
+  all.forEach(s=> s.style.display = (s.dataset.step===String(step))? 'block':'none');
+  btns.forEach(b=> b.classList.toggle('active', b.dataset.step===String(step)));
+  const el = document.querySelector(`.step[data-step="${step}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+document.querySelectorAll('.tabbtn').forEach(b=> b.addEventListener('click',()=> showStep(b.dataset.step)));
+window.addEventListener('keydown',(e)=>{ if(!e.ctrlKey) return; if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ const order=[1,2,3,4,5,6,7]; const active=order.find(i=> document.querySelector(`.tabbtn[data-step="${i}"]`).classList.contains('active')); let next=active+(e.key==='ArrowRight'?1:-1); if(next<1) next=7; if(next>7) next=1; showStep(next); }});
+
+// ==============================
+// Dynamic lists (cv, cf, op)
+// ==============================
+const lists={
+  cv:{el:null,rows:[],columns:[{k:'desc',label:'Concepto'},{k:'monto',label:'Costo unitario',type:'number',val:45},{k:'crec',label:'Crec. % anual',type:'number',val:0}]},
+  cf:{el:null,rows:[],columns:[{k:'desc',label:'Concepto'},{k:'monto',label:'Monto mensual inicial',type:'number',val:18000},{k:'crec',label:'Crec. % anual',type:'number',val:3}]},
+  op:{el:null,rows:[],columns:[{k:'desc',label:'Concepto'},{k:'monto',label:'Monto mensual inicial',type:'number',val:6000},{k:'crec',label:'Crec. % anual',type:'number',val:2}]},
+};
+function renderList(key){
+  const list=lists[key]; if(!list.el){ list.el = document.getElementById(key+'-list'); }
+  const table=document.createElement('table'); table.className='table';
+  const thead=document.createElement('thead'); const trh=document.createElement('tr'); ['Concepto', list.columns[1].label, list.columns[2].label, ''].forEach(h=>{ const th=document.createElement('th'); th.textContent=h; trh.appendChild(th);}); thead.appendChild(trh); table.appendChild(thead);
+  const tbody=document.createElement('tbody');
+  list.rows.forEach((r,idx)=>{
+    const tr=document.createElement('tr');
+    const td1=document.createElement('td'); const i1=document.createElement('input'); i1.value=r.desc||''; i1.oninput=()=>{r.desc=i1.value}; td1.appendChild(i1);
+    const td2=document.createElement('td'); const i2=document.createElement('input'); i2.type='number'; i2.value=r.monto||0; i2.oninput=()=>{r.monto=parseFloat(i2.value||'0'); updateTotals();}; td2.appendChild(i2);
+    const td3=document.createElement('td'); const i3=document.createElement('input'); i3.type='number'; i3.value=r.crec||0; i3.oninput=()=>{r.crec=parseFloat(i3.value||'0')}; td3.appendChild(i3);
+    const td4=document.createElement('td'); const b=document.createElement('button'); b.textContent='Eliminar'; b.onclick=()=>{list.rows.splice(idx,1); renderList(key); updateTotals();}; td4.appendChild(b);
+    tr.append(td1,td2,td3,td4); tbody.appendChild(tr);
+  });
+  table.appendChild(tbody); list.el.innerHTML=''; list.el.appendChild(table);
+}
+function addRow(key){ const def=lists[key].columns.reduce((o,c)=>{o[c.k]= c.val!==undefined? c.val:''; return o;},{}); lists[key].rows.push(def); renderList(key); updateTotals(); }
+function updateTotals(){
+  const tv = lists.cv.rows.reduce((s,r)=>s+(+r.monto||0),0);
+  document.getElementById('cv-total').textContent= ($('moneda').value||'$') + (tv||0).toLocaleString();
+  const cfm = lists.cf.rows.reduce((s,r)=>s+(+r.monto||0),0);
+  const opm = lists.op.rows.reduce((s,r)=>s+(+r.monto||0),0);
+  document.getElementById('cfm').textContent= ($('moneda').value||'$') + cfm.toLocaleString();
+  document.getElementById('opm').textContent= ($('moneda').value||'$') + opm.toLocaleString();
+  calcCapInicial();
+}
+
+// Capital inicial sugerido
+function previewVentasNOC(){
+  const v = num('vol0')*num('precio0'); const nwcPct=num('nwcPct')/100; return {v1:v, nwc1:v*nwcPct};
+}
+function calcCapInicial(){
+  const meses = Math.max(0, num('mesesColchon'));
+  const capex0 = num('capex0');
+  const pj = previewVentasNOC();
+  const noc0 = $('nwcInicio').value==='si'? pj.nwc1 : 0;
+  const cfm = lists.cf.rows.reduce((s,r)=>s+(+r.monto||0),0);
+  const opm = lists.op.rows.reduce((s,r)=>s+(+r.monto||0),0);
+  const cap = capex0 + noc0 + meses*(cfm+opm);
+  $('capInicialLbl').textContent = fmt(cap);
+  return cap;
+}
+
+// ==============================
+// WACC
+// ==============================
+function calcWACC(){
+  let ke = num('ke');
+  if($('usarCAPM').value==='si'){
+    const rf=num('rf')/100, pm=num('pm')/100, beta=num('beta'); ke=(rf + beta*pm)*100; // % UI
+  }
+  const kd=num('kd'); const e=Math.max(0,Math.min(100,num('ePct')))/100; const d=Math.max(0,Math.min(100,num('dPct')))/100; const isr=num('tasaISR')/100;
+  const wacc = e*(ke/100) + d*(kd/100)*(1-isr);
+  $('waccLbl').textContent=(wacc*100).toFixed(2)+'%';
+  return wacc;
+}
+function toggleCAPM(){ const on=$('usarCAPM').value==='si'; document.querySelectorAll('.row.capm').forEach((el,i)=>{ if(i===0) el.style.display= on? 'none':'grid'; else el.style.display= on? 'grid':'none';}); calcWACC(); }
+
+// ==============================
+// Motor de proyección
+// ==============================
+function proyectar(){
+  const n=Math.max(1,Math.min(30,parseInt($('horizonte').value||'1')));
+  const precio0=num('precio0'), gP=num('gPrecio')/100; const vol0=num('vol0'), gV=num('gVol')/100; const isr=num('tasaISR')/100;
+  const rescate=num('rescate'); const capex0=num('capex0');
+  const nwcPct=num('nwcPct')/100; const invertirNWC0=$('nwcInicio').value==='si';
+  const depBase=num('depBase'); const vida=Math.max(0,parseInt($('vidaUtil').value||'0')); const capexMant=num('capexMant');
+  const precio=[],vol=[],ventas=[],cvu=[],cv=[],cf=[],op=[];
+  for(let i=1;i<=n;i++){
+    const p=precio0*Math.pow(1+gP,i-1); const v=vol0*Math.pow(1+gV,i-1); precio.push(p); vol.push(v); ventas.push(p*v);
+    let unit=0; lists.cv.rows.forEach(r=> unit += (+r.monto||0)*Math.pow(1+(+r.crec||0)/100,i-1)); cvu.push(unit); cv.push(unit*v);
+    let f=0; lists.cf.rows.forEach(r=> f += (+r.monto||0)*Math.pow(1+(+r.crec||0)/100,i-1)); cf.push(f*12);
+    let o=0; lists.op.rows.forEach(r=> o += (+r.monto||0)*Math.pow(1+(+r.crec||0)/100,i-1)); op.push(o*12);
+  }
+  const dep=Array.from({length:n},(_,i)=> vida>0? depBase/vida:0);
+  const ebit=ventas.map((s,i)=> s - cv[i] - cf[i] - op[i] - dep[i]);
+  const imp=ebit.map(x=> x>0? x*isr:0);
+  const nopat=ebit.map((x,i)=> x - imp[i]);
+  const nwc=ventas.map(v=> v*nwcPct);
+  const dNWC=nwc.map((v,i)=> i===0? (invertirNWC0? v:0) : v-nwc[i-1]); if(!invertirNWC0) dNWC[0]=0;
+  const fcff=nopat.map((x,i)=> x + dep[i] - dNWC[i] - capexMant);
+  fcff[n-1]+= rescate + (invertirNWC0? nwc[n-1]:0);
+  const flujo0= capex0 - (invertirNWC0? nwc[0]:0);
+  return {n,precio,vol,ventas,cvu,cv,cf,op,dep,ebit,imp,nopat,nwc,dNWC,fcff,flujo0};
+}
+
+// ==============================
+// Finanzas: VPN, TIR, Payback
+// ==============================
+function NPV(r,cfs){ return cfs.reduce((s,cf,t)=> s + cf/Math.pow(1+r,t),0); }
+function IRR(cfs){ let lo=-0.999, hi=10, mid; const f=(r)=>NPV(r,cfs); let flo=f(lo), fhi=f(hi); if(!isFinite(flo)||!isFinite(fhi)||flo*fhi>0) return NaN; for(let i=0;i<200;i++){ mid=(lo+hi)/2; const fm=f(mid); if(Math.abs(fm)<1e-8) break; if(flo*fm<0){ hi=mid; fhi=fm; } else { lo=mid; flo=fm; } } return mid; }
+function payback(cfs){ let acc=0; for(let t=0;t<cfs.length;t++){ acc+=cfs[t]; if(acc>=0){ const prev=acc-cfs[t]; const frac=cfs[t]!==0? (0-prev)/cfs[t]:0; return t-1+Math.max(0,Math.min(1,frac)); } } return NaN; }
+function paybackDescontado(cfs,r){ let acc=0; for(let t=0;t<cfs.length;t++){ const pv=cfs[t]/Math.pow(1+r,t); acc+=pv; if(acc>=0){ const prev=acc-pv; const frac=pv!==0? (0-prev)/pv:0; return t-1+Math.max(0,Math.min(1,frac)); } } return NaN; }
+function indiceRentabilidad(r,cfs){ const pvPos=cfs.reduce((s,cf,t)=> s+(cf>0? cf/Math.pow(1+r,t):0),0); const inv0=Math.abs(cfs[0]); return inv0>0? pvPos/inv0:NaN; }
+function relacionCB(r,cfs){ const pvBen=cfs.reduce((s,cf,t)=> s+(cf>0? cf/Math.pow(1+r,t):0),0); const pvCos=cfs.reduce((s,cf,t)=> s+(cf<0? Math.abs(cf)/Math.pow(1+r,t):0),0); return pvCos>0? pvBen/pvCos:NaN; }
+
+// ==============================
+// UI update
+// ==============================
+function setValClass(el,ok){ el.classList.remove('ok','bad'); el.classList.add(ok?'ok':'bad'); }
+function fillTable(id, headers, rows){ const el=$(id); el.innerHTML=''; const thead=document.createElement('thead'); const trh=document.createElement('tr'); headers.forEach(h=>{ const th=document.createElement('th'); th.textContent=h; trh.appendChild(th);}); thead.appendChild(trh); el.appendChild(thead); const tb=document.createElement('tbody'); rows.forEach(r=>{ const tr=document.createElement('tr'); r.forEach((c,i)=>{ const td=document.createElement('td'); td.textContent = (i>0 && typeof c==='number')? fmt(c): c; tr.appendChild(td); }); tb.appendChild(tr); }); el.appendChild(tb); }
+
+function pintarTablas(pj, r){
+  const yrs=['Concepto','Año 0',...Array.from({length:pj.n},(_,i)=>'Año '+(i+1))];
+  const rows=[ ['Ventas','',...pj.ventas], ['Costos variables','',...pj.cv], ['Costos fijos (anualizados)','',...pj.cf], ['Gastos operativos (anualizados)','',...pj.op], ['Depreciación','',...pj.dep], ['EBIT','',...pj.ebit], ['Impuestos','',...pj.imp], ['NOPAT','',...pj.nopat] ];
+  fillTable('tbl-resultado', yrs, rows);
+  const fcff=[pj.flujo0, ...pj.fcff];
+  const rowsF=[ ['FCFF', ...fcff] ];
+  fillTable('tbl-flujo', ['Concepto',...Array.from({length:pj.n+1},(_,i)=> i===0?'Año 0':'Año '+i)], rowsF);
+  const actFijosNet = Array.from({length:pj.n},(_,i)=> Math.max(0, num('depBase') - pj.dep.slice(0,i+1).reduce((s,x)=>s+x,0)) );
+  const rowsB=[ ['NOC (NWC)','',...pj.nwc], ['Activos fijos netos','',...actFijosNet] ];
+  fillTable('tbl-balance', yrs, rowsB);
+  const cfm = lists.cf.rows.reduce((s,r)=>s+(+r.monto||0),0); const opm = lists.op.rows.reduce((s,r)=>s+(+r.monto||0),0);
+  const rowsE=[ ['Nombre', $('nombre').value], ['Moneda', $('moneda').value], ['Horizonte (años)', pj.n], ['Inversión inicial', num('capex0')], ['Capital inicial sugerido', calcCapInicial()], ['Meses colchón', num('mesesColchon')], ['Valor rescate', num('rescate')], ['ISR %', num('tasaISR')], ['NOC % ventas', num('nwcPct')], ['NOC al inicio', $('nwcInicio').value], ['Precio inicial', num('precio0')], ['Crec. precio %', num('gPrecio')], ['Volumen inicial', num('vol0')], ['Crec. volumen %', num('gVol')], ['Costo variable unitario total (año 1)', lists.cv.rows.reduce((s,r)=>s+(+r.monto||0),0)], ['Fijos mensuales (año 1)', cfm], ['OPEX mensuales (año 1)', opm], ['Base depreciable', num('depBase')], ['Vida útil (años)', num('vidaUtil')], ['CAPEX mant. anual', num('capexMant')], ['E/V %', num('ePct')], ['D/V %', num('dPct')], ['Ke %', $('usarCAPM').value==='si'? ((num('rf')+num('pm')*num('beta')/100)).toFixed(2)+' (CAPM aprox.)' : num('ke')], ['Kd %', num('kd')] ];
+  fillTable('tbl-entradas', ['Campo','Valor'], rowsE);
+}
+
+// ==============================
+// Charts (vanilla canvas)
+// ==============================
+function graphBars(id, data){ const ctx=$(id).getContext('2d'); const w=ctx.canvas.width, h=ctx.canvas.height; ctx.clearRect(0,0,w,h); const m=40; const ymin=Math.min(...data,0), ymax=Math.max(...data,1); const scale=y=> h-m - ((y - ymin)/(ymax - ymin||1))*(h-2*m); ctx.strokeStyle='#2b3b52'; ctx.strokeRect(m,m,w-2*m,h-2*m); const y0=scale(0); ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(m,y0); ctx.lineTo(w-m,y0); ctx.stroke(); ctx.setLineDash([]); const slot=(w-2*m)/data.length; const bw=slot*0.6, gap=slot*0.4; data.forEach((v,i)=>{ const x=m + i*slot + gap/2; const y=scale(Math.max(0,v)); const yh=Math.abs(scale(v)-scale(0)); ctx.fillStyle=v>=0?'#2fbf71':'#ff5a5f'; ctx.fillRect(x, Math.min(y, y0), bw, yh); ctx.fillStyle='#9fb4d3'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.fillText('A'+i, x+bw/2, h-10); }); }
+function graphLines(id, a,b,labels){ const ctx=$(id).getContext('2d'); const w=ctx.canvas.width, h=ctx.canvas.height; ctx.clearRect(0,0,w,h); const m=40; const all=[...a,...b]; const ymin=0, ymax=Math.max(...all,1); const scale=y=> h-m - ((y - ymin)/(ymax - ymin||1))*(h-2*m); ctx.strokeStyle='#2b3b52'; ctx.strokeRect(m,m,w-2*m,h-2*m); function line(data,color){ ctx.beginPath(); data.forEach((v,i)=>{ const x=m + i*((w-2*m)/(data.length-1)); const y=scale(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);}); ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); } line(a,'#67b3ff'); line(b,'#ffbb33'); ctx.fillStyle='#9fb4d3'; ctx.font='12px system-ui'; ctx.fillText('Ventas', m+10, m-10); ctx.fillText('Costos', m+90, m-10); }
+function graphCumDisc(id, cfs, r){ const ctx=$(id).getContext('2d'); const w=ctx.canvas.width, h=ctx.canvas.height; ctx.clearRect(0,0,w,h); const m=40; let acc=0; const arr=cfs.map((cf,t)=>{ acc+= cf/Math.pow(1+r,t); return acc;}); const ymin=Math.min(...arr,0), ymax=Math.max(...arr,1); const scale=y=> h-m - ((y - ymin)/(ymax - ymin||1))*(h-2*m); ctx.strokeStyle='#2b3b52'; ctx.strokeRect(m,m,w-2*m,h-2*m); ctx.beginPath(); arr.forEach((v,i)=>{ const x=m + i*((w-2*m)/(arr.length-1)); const y=scale(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);}); ctx.strokeStyle='#2fbf71'; ctx.lineWidth=2; ctx.stroke(); ctx.fillStyle='#9fb4d3'; ctx.font='12px system-ui'; ctx.fillText('Acum. descontado', m+10, m-10); }
+
+// ==============================
+// Export
+// ==============================
+function prepararExport(pj, r, vpn, tir, pay, pbd, pi, cb, cfs){
+  const th=(t)=>`<th style="background:#eef3ff;border:1px solid #d0d8e6;text-align:center">${t}</th>`;
+  const td=(v)=>`<td style="border:1px solid #d0d8e6;text-align:right">${(typeof v==='number')? v : v}</td>`;
+  const hdr=['Concepto',...Array.from({length:pj.n+1},(_,i)=> i===0?'Año 0':'Año '+i)];
+  const fcff=[pj.flujo0,...pj.fcff];
+  const ver=(vpn>0 && isFinite(tir) && tir>=r)? 'Proyecto viable':'Proyecto no viable';
+  let html='<table><tr><th colspan="'+hdr.length+'" style="font-size:16px;text-align:left">Informe Ejecutivo</th></tr>'+
+    `<tr><td colspan="${hdr.length}">Proyecto: ${$('nombre').value||'-'}</td></tr>`+
+    `<tr><td colspan="${hdr.length}">Veredicto: ${ver}</td></tr>`+
+    `<tr><td colspan="${hdr.length}">KPIs: VPN ${vpn.toFixed(2)} | TIR ${(isFinite(tir)?(tir*100).toFixed(2)+'%':'—')} | Payback ${isFinite(pay)?pay.toFixed(2):'—'} (Desc. ${isFinite(pbd)?pbd.toFixed(2):'—'}) | PI ${isFinite(pi)?pi.toFixed(3):'—'} | C/B ${isFinite(cb)?cb.toFixed(3):'—'}</td></tr>`+
+    `<tr><td colspan="${hdr.length}">Capital inicial sugerido: ${calcCapInicial().toFixed(2)}</td></tr>`+
+    '</table><br/>';
+  html+='<table><tr>'+hdr.map(th).join('')+'</tr>';
+  const push=(name,arr)=>{ const row=[name,'',...arr]; html+='<tr>'+row.map(td).join('')+'</tr>'; };
+  push('Ventas', pj.ventas); push('Costos variables', pj.cv); push('Costos fijos (anual)', pj.cf); push('Gastos operativos (anual)', pj.op); push('Depreciación', pj.dep); push('EBIT', pj.ebit); push('Impuestos', pj.imp); push('NOPAT', pj.nopat);
+  html+='</table><br/>';
+  html+='<table><tr>'+['Concepto',...Array.from({length:pj.n+1},(_,i)=> i===0?'Año 0':'Año '+i)].map(th).join('')+'</tr>';
+  html+='<tr>'+['FCFF',...fcff].map(td).join('')+'</tr>';
+  html+='</table>';
+  $('export-table').innerHTML=html;
+}
+function exportarExcel(){ const html='<html><head><meta charset="utf-8" /></head><body>'+$('export-table').innerHTML+'</body></html>'; const blob=new Blob([html],{type:'application/vnd.ms-excel'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='informe_inversion.xls'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+function exportarCSV(){ const pj=proyectar(); const fcff=[pj.flujo0,...pj.fcff]; const rows=[["Año","Flujo"]].concat(fcff.map((v,i)=>[i,v])); const csv=rows.map(r=> r.join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='fcff.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+function imprimirPDF(){ window.print(); }
+
+// ==============================
+// Calcular todo
+// ==============================
+function calcularTodo(){
+  const pj=proyectar();
+  const wacc=calcWACC();
+  const tasa = $('usarManual').value==='si'? num('tasaManual')/100 : wacc;
+  const flujos=[pj.flujo0, ...pj.fcff];
+  const vpn=NPV(tasa,flujos); const tir=IRR(flujos); const pay=payback(flujos); const pbd=paybackDescontado(flujos,tasa); const pi=indiceRentabilidad(tasa,flujos); const cb=relacionCB(tasa,flujos);
+  const viable=(vpn>0)&&isFinite(tir)&&(tir>=tasa);
+  $('veredicto').textContent = viable? 'Proyecto viable' : 'Proyecto no viable'; setValClass($('veredicto'), viable);
+  $('vpn').textContent=fmt(vpn); setValClass($('vpn'), vpn>0);
+  $('tir').textContent= isFinite(tir)? (tir*100).toFixed(2)+'%' : '—'; setValClass($('tir'), isFinite(tir)&&tir>=tasa);
+  $('payback').textContent= isFinite(pay)? pay.toFixed(2):'—'; $('pb2').textContent= isFinite(pbd)? 'Descontado: '+pbd.toFixed(2)+' años' : '';
+  $('pi').textContent= isFinite(pi)? pi.toFixed(3):'—'; setValClass($('pi'), isFinite(pi)&&pi>1);
+  $('cb').textContent= isFinite(cb)? cb.toFixed(3):'—'; setValClass($('cb'), isFinite(cb)&&cb>1);
+  pintarTablas(pj,tasa);
+  graphBars('g1', flujos);
+  graphLines('g2', pj.ventas, pj.cv.map((x,i)=> x+pj.cf[i]+pj.op[i]));
+  graphCumDisc('g3', flujos, tasa);
+  prepararExport(pj,tasa,vpn,tir,pay,pbd,pi,cb,flujos);
+  updateTotals();
+}
+
+// ==============================
+// Self Tests (si algo falla, ver consola)
+// ==============================
+function runSelfTests(){
+  const logEl=document.getElementById('test-log');
+  const logs=[]; let pass=0, fail=0;
+  function closeTo(a,b,t=1e-2){ return isFinite(a)&&Math.abs(a-b)<=t; }
+  function t(name, ok, extra=''){
+    if(ok){ pass++; logs.push('✔ '+name+(extra?' — '+extra:'')); }
+    else{ fail++; logs.push('✘ '+name+(extra?' — '+extra:'')); }
+  }
+  // Tests numéricos
+  const npv10 = NPV(0.10, [-100,60,60]); // esperado ≈ 4.1323
+  t('NPV@10% [-100,60,60]', closeTo(npv10, 4.1323, 1e-2), 'obtenido '+npv10.toFixed(4));
+  const irr1 = IRR([-100,60,60]);       // esperado ≈ 13.47%
+  t('IRR [-100,60,60]', closeTo(irr1, 0.1347, 2e-3), 'obtenido '+(irr1*100).toFixed(3)+'%');
+  const pb1 = payback([-100,50,50]);     // esperado = 2
+  t('Payback [-100,50,50]', pb1===2, 'obtenido '+pb1);
+  const pbd1 = paybackDescontado([-100,60,60],0.10); // ≈ 1.917
+  t('Payback descontado@10%', closeTo(pbd1,1.917,0.02), 'obtenido '+pbd1.toFixed(3));
+  logEl.textContent = `Pruebas superadas: ${pass}, fallidas: ${fail}\n`+logs.join('\n');
+  // También a consola
+  console.log('\n— PRUEBAS INTERNAS —'); logs.forEach(l=>console.log(l));
+}
+
+// ==============================
+// Init
+// ==============================
+function init(){ ['cv','cf','op'].forEach(k=> renderList(k)); addRow('cv'); lists.cv.rows[0].desc='Materia prima'; lists.cv.rows[0].monto=45; addRow('cf'); lists.cf.rows[0].desc='Renta'; lists.cf.rows[0].monto=18000; addRow('op'); lists.op.rows[0].desc='Servicios'; lists.op.rows[0].monto=6000; toggleCAPM(); calcWACC(); calcularTodo(); document.querySelectorAll('input,select').forEach(el=> el.addEventListener('change', ()=>{ if(el.id==='usarCAPM') toggleCAPM(); calcWACC(); updateTotals(); })); showStep(1); runSelfTests(); }
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
